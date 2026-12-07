@@ -315,6 +315,8 @@ export async function commitImport(packet, decisions = {}, writerName, { techFol
   // Atomic import
   let imported = 0, emptyTests = 0, duplicates = 0, newPersons = 0
   const insertedTestIds = []
+  const affectedWorkers = new Set()
+  const actualTestDates = []
   const empDecisions = decisions.employees ?? {}
 
   await transaction(async () => {
@@ -429,9 +431,30 @@ export async function commitImport(packet, decisions = {}, writerName, { techFol
         }
 
         insertedTestIds.push(testId)
+        affectedWorkers.add(employeeId)
+        actualTestDates.push(test.test_date)
         imported++
       }
     }
+
+    // The worker's location follows the latest non-deleted test, not import order.
+    // Preserve individual test locations and all historical records.
+    for (const employeeId of affectedWorkers) {
+      const latest = queryOne(
+        'SELECT location_id FROM tests WHERE employee_id = ? AND deleted_at IS NULL ORDER BY test_date DESC, created_at DESC, test_id DESC LIMIT 1',
+        [employeeId]
+      )
+      if (latest?.location_id != null) {
+        run(
+          "UPDATE employees SET current_location_id = ?, updated_at = datetime('now') WHERE employee_id = ?",
+          [latest.location_id, employeeId]
+        )
+      }
+    }
+
+    // A multi-day packet is displayed under the first actual testing day.
+    // Individual test records retain their own dates; the original schedule is separate.
+    const actualVisitDate = actualTestDates.sort()[0] ?? packet.visit?.visit_date ?? null
 
     // Mark packet as imported in the packets table
     run(
@@ -439,7 +462,7 @@ export async function commitImport(packet, decisions = {}, writerName, { techFol
          (packet_id, company_id, location_id, tech_id, visit_date, filename, status, created_at, updated_at)
        VALUES (?, ?, ?, ?, ?, ?, 'imported', datetime('now'), datetime('now'))`,
       [packet.packet_id, company.company_id, resolvedLocation.location_id,
-       techId, packet.visit?.visit_date ?? null, filename ?? packet.filename ?? null]
+       techId, actualVisitDate, filename ?? packet.filename ?? null]
     )
 
     // Record the pre-import snapshot inside the same transaction
