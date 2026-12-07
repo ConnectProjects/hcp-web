@@ -22,6 +22,11 @@ import { classify, calculateShifts, calculateSTS } from '../../shared/classifica
 const FREQS = ['500', '1k', '2k', '3k', '4k', '6k', '8k']
 const THR_OPTIONS = ['--', 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 'NR']
 
+// Use the field laptop's local calendar day, not UTC or the scheduled visit.
+function localTestDate(now = new Date()) {
+  return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
+}
+
 function emptySlot(visitDate = '') {
   return {
     empIdx:    null,
@@ -61,7 +66,7 @@ export function mount(container, { navigate, session, filename, techFolder }) {
       <div class="screen-body"><div class="spinner"></div></div>`
     try {
       _packet = await readTechPacket(techFolder, filename)
-      const vd = _packet.visit?.visit_date ?? new Date().toISOString().slice(0, 10)
+      const vd = localTestDate()
       _slots   = [emptySlot(vd), emptySlot(vd)]
       render()
     } catch (e) {
@@ -426,7 +431,7 @@ export function mount(container, { navigate, session, filename, techFolder }) {
     const slot = _slots[slotIdx]
     const emp  = _packet.employees[empIdx]
     const last = emp.completed_tests?.slice(-1)[0]
-    const vd   = _packet.visit?.visit_date ?? new Date().toISOString().slice(0, 10)
+    const vd   = localTestDate()
 
     _slots[slotIdx] = emptySlot(vd)
     const s = _slots[slotIdx]
@@ -985,7 +990,7 @@ export function mount(container, { navigate, session, filename, techFolder }) {
       await saveTechPacket(techFolder, filename, _packet)
 
       const savedName  = `${emp.last_name ?? ''}, ${emp.first_name ?? ''}`
-      const visitDate  = _packet.visit?.visit_date ?? new Date().toISOString().slice(0, 10)
+      const visitDate  = localTestDate()
       _slots[_activeSlot] = emptySlot(visitDate)
       _mode   = 'list'
       _status = { ok: true, msg: `${savedName} — test saved.` }
@@ -1004,7 +1009,7 @@ export function mount(container, { navigate, session, filename, techFolder }) {
     try {
       markEmployeeSkipped(_packet, emp.employee_id, reason)
       await saveTechPacket(techFolder, filename, _packet)
-      const visitDate = _packet.visit?.visit_date ?? new Date().toISOString().slice(0, 10)
+      const visitDate = localTestDate()
       const name = `${emp.last_name ?? ''}, ${emp.first_name ?? ''}`
       _slots[_activeSlot] = emptySlot(visitDate)
       _mode   = 'list'
