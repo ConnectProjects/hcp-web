@@ -838,3 +838,8 @@ ul { list-style: none; }
 .techtool-wordmark strong { display:block; font-size:1.35rem; }
 .techtool-wordmark small { display:block; font-size:.8rem; color:#dbe6f0; }
 .login-card .techtool-wordmark { margin-bottom:1rem; }
+
+/* Secondary green accent, separate from clinical status indicators. */
+:root { --clr-brand-accent: #76b214; }
+.sidebar .nav-link.is-active { box-shadow: inset 3px 0 var(--clr-brand-accent); }
+.techtool-wordmark { border-bottom: 3px solid var(--clr-brand-accent); }
