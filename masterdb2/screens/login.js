@@ -226,7 +226,7 @@ export function mount(container, { navigate, session }) {
 
     const headerHTML = `
       <div class="login-header">
-        <img src="../shared/techtool%20banner.png" alt="Connect Hearing TechTool" class="login-banner-img">
+        <div class="techtool-wordmark"><strong>TechTool</strong><small>Audiometrics Canada</small></div>
         <p class="login-subtitle" style="margin-top:0.375rem">Who&apos;s using this today?</p>
       </div>
     `
