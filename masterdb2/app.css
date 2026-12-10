@@ -1,8 +1,8 @@
 /* ── Design tokens ─────────────────────────────────────────────────────────── */
 :root {
-  --clr-primary:          #76B214;  /* Connect Hearing brand green */
-  --clr-primary-hover:    #5d8f10;
-  --clr-sidebar:          #1e2a3a;
+  --clr-primary:          #24496c;  /* Audiometrics Canada primary */
+  --clr-primary-hover:    #18344f;
+  --clr-sidebar:          #10243b;
   --clr-sidebar-hover:    rgba(255,255,255,0.06);
   --clr-sidebar-active:   rgba(255,255,255,0.12);
   --clr-sidebar-text:     #94a3b8;
@@ -830,3 +830,11 @@ ul { list-style: none; }
 
   .screen-body [style*="margin-top:1rem"] { margin-top: 0.3rem !important; }
 }
+
+/* Shared TechTool identity; semantic result colors remain unchanged. */
+.sidebar .nav-link { color: var(--clr-sidebar-hi); }
+.sidebar .nav-link.is-active { box-shadow: inset 3px 0 #e5484d; }
+.techtool-wordmark { padding: 1rem; color: #fff; background: #10243b; border-left: 4px solid #e5484d; }
+.techtool-wordmark strong { display:block; font-size:1.35rem; }
+.techtool-wordmark small { display:block; font-size:.8rem; color:#dbe6f0; }
+.login-card .techtool-wordmark { margin-bottom:1rem; }
