@@ -5,7 +5,7 @@
  * causes browsers to install the new SW and re-fetch all cached assets.
  */
 
-const VERSION = 'hcp-v9'
+const VERSION = 'hcp-v10'
 const CACHE   = `hcp-${VERSION}`
 
 const ASSETS = [
@@ -84,7 +84,7 @@ const ASSETS = [
 self.addEventListener('install', e => {
   e.waitUntil(
     caches.open(CACHE)
-      .then(c => c.addAll(ASSETS))
+      .then(c => c.addAll(ASSETS.map(path => new Request(path, { cache: 'reload' }))))
       .then(() => self.skipWaiting())
   )
 })
@@ -107,15 +107,12 @@ self.addEventListener('fetch', e => {
   if (url.origin !== location.origin) return
 
   e.respondWith(
-    caches.match(e.request).then(cached => {
+    caches.open(CACHE).then(async cache => {
+      const cached = await cache.match(e.request)
       if (cached) return cached
-      return fetch(e.request).then(res => {
-        if (res.ok) {
-          const clone = res.clone()
-          caches.open(CACHE).then(c => c.put(e.request, clone))
-        }
-        return res
-      })
+      const response = await fetch(e.request)
+      if (response.ok) await cache.put(e.request, response.clone()).catch(() => {})
+      return response
     })
   )
 })

@@ -116,10 +116,12 @@ function matchEmployee(packetEmp, companyId) {
   return { type: 'weak', employee: top.employee, score: top.score, reason: top.reason, candidates, needsConfirmation: true }
 }
 
-function isDuplicateTest(employeeId, test, techId) {
+function isDuplicateTest(employeeId, test, techId, locationId) {
   return !!queryOne(
-    'SELECT 1 FROM tests WHERE employee_id = ? AND test_date = ? AND tech_id = ? AND deleted_at IS NULL',
-    [employeeId, test.test_date, test.tech_id ?? techId ?? null]
+    `SELECT 1 FROM tests
+     WHERE employee_id = ? AND test_date = ? AND tech_id IS ? AND deleted_at IS NULL
+       AND (? IS NULL OR location_id IS NULL OR location_id = ?)`,
+    [employeeId, test.test_date, techId ?? test.tech_id ?? null, locationId ?? null, locationId ?? null]
   )
 }
 
@@ -227,7 +229,7 @@ export function previewImport(packet) {
       let wouldBl = false
 
       if (match.employee && !match.needsConfirmation) {
-        isDup   = isDuplicateTest(match.employee.employee_id, test, techId)
+        isDup   = isDuplicateTest(match.employee.employee_id, test, techId, locRow?.location_id)
         wouldBl = !isDup && !getActiveBaseline(match.employee.employee_id)
       }
 
@@ -315,6 +317,7 @@ export async function commitImport(packet, decisions = {}, writerName, { techFol
   // Atomic import
   let imported = 0, emptyTests = 0, duplicates = 0, newPersons = 0
   const insertedTestIds = []
+  const affectedWorkers = new Set()
   const empDecisions = decisions.employees ?? {}
 
   await transaction(async () => {
@@ -389,7 +392,7 @@ export async function commitImport(packet, decisions = {}, writerName, { techFol
       for (const test of withTests) {
         const th = test.thresholds ?? {}
         if (!hasData(th)) { emptyTests++; continue }
-        if (isDuplicateTest(employeeId, test, techId)) { duplicates++; continue }
+        if (isDuplicateTest(employeeId, test, techId, resolvedLocation.location_id)) { duplicates++; continue }
 
         // Classify against the person's active baseline (person-level, not location-level)
         const baseline = getActiveBaseline(employeeId)
@@ -429,15 +432,36 @@ export async function commitImport(packet, decisions = {}, writerName, { techFol
         }
 
         insertedTestIds.push(testId)
+        affectedWorkers.add(employeeId)
         imported++
       }
     }
 
-    // Mark packet as imported in the packets table
+    // Reconcile the roster with the latest test even when packets arrive out of order.
+    for (const employeeId of affectedWorkers) {
+      const latest = queryOne(
+        `SELECT location_id FROM tests
+         WHERE employee_id = ? AND deleted_at IS NULL
+         ORDER BY test_date DESC, created_at DESC, test_id DESC LIMIT 1`,
+        [employeeId]
+      )
+      if (latest?.location_id != null) {
+        run(
+          "UPDATE employees SET current_location_id = ?, updated_at = datetime('now') WHERE employee_id = ? AND current_location_id IS NOT ?",
+          [latest.location_id, employeeId, latest.location_id]
+        )
+      }
+    }
+
+    // The packet date anchors the calendar. Completed visit dates come from the tests.
     run(
-      `INSERT OR REPLACE INTO packets
+      `INSERT INTO packets
          (packet_id, company_id, location_id, tech_id, visit_date, filename, status, created_at, updated_at)
-       VALUES (?, ?, ?, ?, ?, ?, 'imported', datetime('now'), datetime('now'))`,
+       VALUES (?, ?, ?, ?, ?, ?, 'imported', datetime('now'), datetime('now'))
+       ON CONFLICT(packet_id) DO UPDATE SET
+          company_id = excluded.company_id, location_id = excluded.location_id,
+          tech_id = excluded.tech_id, filename = excluded.filename, status = 'imported',
+          updated_at = datetime('now')`,
       [packet.packet_id, company.company_id, resolvedLocation.location_id,
        techId, packet.visit?.visit_date ?? null, filename ?? packet.filename ?? null]
     )

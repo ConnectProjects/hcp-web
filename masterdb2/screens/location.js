@@ -41,13 +41,14 @@ export function mount(container, { navigate, locationId, companyId, session }) {
     const packets = query(
       `SELECT p.packet_id, p.visit_date, p.status, p.filename,
               t.name AS tech_name,
+              MIN(te.test_date) AS first_test_date, MAX(te.test_date) AS last_test_date,
               COUNT(DISTINCT te.test_id) AS test_count
        FROM packets p
        LEFT JOIN techs  t  ON t.tech_id  = p.tech_id
        LEFT JOIN tests  te ON te.packet_id = p.packet_id AND te.deleted_at IS NULL
        WHERE p.location_id = ?
        GROUP BY p.packet_id
-       ORDER BY p.visit_date DESC`,
+       ORDER BY COALESCE(MIN(te.test_date), p.visit_date) DESC`,
       [locationId]
     )
 
@@ -65,7 +66,10 @@ export function mount(container, { navigate, locationId, companyId, session }) {
     const packetRows = packets.length
       ? packets.map(p => `
           <tr>
-            <td>${p.visit_date ? fmtDate(p.visit_date) : '—'}</td>
+            <td>${p.first_test_date ? fmtDate(p.first_test_date) : p.visit_date ? fmtDate(p.visit_date) : '—'}
+              ${p.last_test_date && p.last_test_date !== p.first_test_date ? `– ${fmtDate(p.last_test_date)}` : ''}
+              ${p.first_test_date && p.visit_date && p.first_test_date !== p.visit_date
+                ? `<div class="subtle">Scheduled ${fmtDate(p.visit_date)}</div>` : ''}</td>
             <td>${esc(p.tech_name ?? '—')}</td>
             <td>${statusBadge(p.status)}</td>
             <td style="text-align:right">${p.test_count}</td>
