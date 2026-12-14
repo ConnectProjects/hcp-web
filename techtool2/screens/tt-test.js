@@ -22,7 +22,7 @@ import { classify, calculateShifts, calculateSTS } from '../../shared/classifica
 const FREQS = ['500', '1k', '2k', '3k', '4k', '6k', '8k']
 const THR_OPTIONS = ['--', 0, 5, 10, 15, 20, 25, 30, 35, 40, 45, 50, 55, 60, 65, 70, 75, 80, 85, 90, 95, 100, 'NR']
 
-// Use the field laptop's local calendar day, not UTC or the scheduled visit.
+// Use the field laptop's calendar day for a new audiogram.
 function localTestDate(now = new Date()) {
   return [now.getFullYear(), String(now.getMonth() + 1).padStart(2, '0'), String(now.getDate()).padStart(2, '0')].join('-')
 }
